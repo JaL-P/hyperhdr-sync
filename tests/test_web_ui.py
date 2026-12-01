@@ -111,6 +111,8 @@ def test_parse_settings_checks_values() -> None:
         {**GOOD, "my_palettes": [{"name": "One", "colors": "#ff0000"}]},
         {**GOOD, "my_palettes": [{"name": "x", "colors": "#ff0000,#0000ff"}] * 13},
         {**GOOD, "my_palettes": "Movie night"},
+        {**GOOD, "brightness": float("inf")},
+        {**GOOD, "latency_ms": float("inf")},
     ):
         with pytest.raises(ValueError):  # noqa: PT011
             web_ui.parse_settings(bad)

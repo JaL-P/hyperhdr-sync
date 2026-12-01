@@ -102,6 +102,19 @@ def test_options_parse_as_bridge_arguments() -> None:
     assert args.ui_supervisor, "the add-on always serves its Ingress panel"
 
 
+def test_wrong_number_of_colors_is_left_out() -> None:
+    """A "mine" palette the bridge would refuse is dropped, so the add-on still starts."""
+    run = _load("addon_run", ADDON / "run.py")
+    bridge = _load("hyperhdr_bridge", ROOT / "standalone" / "hyperhdr_bridge.py")
+    options = {**_config()["options"], "hyperhdr_host": "192.168.1.20"}
+    for colors in (["#ff0000"], ["#ff0000"] * 7):
+        argv = run.options_to_argv({**options, "colors": colors})
+        assert "--colors" not in argv
+        bridge.parse_args(argv)
+    argv = run.options_to_argv({**options, "colors": ["#ff0000", "#0000ff"]})
+    assert argv[argv.index("--colors") + 1] == "#ff0000,#0000ff"
+
+
 def test_milkdrop_options_reach_the_bridge(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The MilkDrop options reach the bridge; the Music Assistant token only via the environment."""
     run = _load("addon_run", ADDON / "run.py")

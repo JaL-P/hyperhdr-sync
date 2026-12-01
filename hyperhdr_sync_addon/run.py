@@ -38,6 +38,8 @@ _FLAGS = {
 }
 # add-on option -> bridge flag that is given without a value when the option is on
 _SWITCHES = {"steps": "--steps"}
+# the number of "mine" palette colours the bridge's --colors accepts
+_MIN_COLORS, _MAX_COLORS = 2, 6
 
 
 def options_to_argv(options: dict[str, Any]) -> list[str]:
@@ -51,6 +53,18 @@ def options_to_argv(options: dict[str, Any]) -> list[str]:
     argv = ["--state-dir", STATE_DIR]
     for key, flag in _FLAGS.items():
         value = options.get(key)
+        if (
+            key == "colors"
+            and isinstance(value, list)
+            and value
+            and not _MIN_COLORS <= len(value) <= _MAX_COLORS
+        ):
+            # The bridge refuses to start on this; the add-on's schema cannot limit a list.
+            sys.stderr.write(
+                f"Ignoring 'colors': give {_MIN_COLORS} to {_MAX_COLORS} colours,"
+                f" not {len(value)}.\n"
+            )
+            continue
         if isinstance(value, list):
             value = ",".join(str(item).strip() for item in value)
         if value is None or (isinstance(value, str) and not value.strip()):
