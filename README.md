@@ -17,26 +17,14 @@ It comes in three forms that share the same rendering code:
 | Where it runs | Next to the Music Assistant add-on | Any machine, e.g. the PC running HyperHDR | Inside Music Assistant |
 | Needs | Home Assistant OS or Supervised | Python 3.14+ | A Music Assistant version with community providers |
 | Shows up in Music Assistant as | A visualizer player | A visualizer player | A light player |
-| Settings | The add-on's Configuration tab | Command line | Music Assistant's settings pages, changeable while playing |
+| Settings | The add-on's Configuration tab and web UI | Command line and web UI | Music Assistant's settings pages, changeable while playing |
 
 The add-on and the standalone bridge are the same program and work with Music Assistant 2.11
 today. The plugin needs a Music Assistant version that can load community providers.
 
-## Home Assistant add-on
-
-[![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJaL-P%2Fhyperhdr-sync)
-
-1. Prepare HyperHDR (below).
-2. In Home Assistant open **Settings > Add-ons > Add-on Store**, choose **Repositories** in the
-   ⋮ menu and add `https://github.com/JaL-P/hyperhdr-sync` (or use the button above).
-3. Install **HyperHDR Sync**, enter HyperHDR's IP address under **Configuration** and start it.
-4. In Music Assistant, group the new **HyperHDR LEDs** player with a speaker and play something.
-
-The default Sendspin address `ws://127.0.0.1:8927/sendspin` reaches a Music Assistant add-on on
-the same Home Assistant. Its folder is [`hyperhdr_sync_addon/`](hyperhdr_sync_addon); the
-add-on builds from the latest code on `main`, so no release tag is needed.
-
 ## Prepare HyperHDR
+
+Do this first, whichever form you use.
 
 1. In HyperHDR open **Advanced > Network Services** (for the LED instance you want to drive).
 2. Under **UDP raw receiver**, tick **Activate** and save. Keep port `5568`. The priority
@@ -48,11 +36,27 @@ add-on builds from the latest code on `main`, so no release tag is needed.
 
 HyperHDR's own smoothing and colour calibration still apply to the music colours.
 
+## Home Assistant add-on
+
+[![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJaL-P%2Fhyperhdr-sync)
+
+1. [Prepare HyperHDR](#prepare-hyperhdr).
+2. In Home Assistant open **Settings > Add-ons > Add-on Store**, choose **Repositories** in the
+   ⋮ menu and add `https://github.com/JaL-P/hyperhdr-sync` (or use the button above).
+3. Install **HyperHDR Sync**, enter HyperHDR's IP address under **Configuration** and start it.
+4. In Music Assistant, group the new **HyperHDR LEDs** player with a speaker and play something.
+
+The default Sendspin address `ws://127.0.0.1:8927/sendspin` reaches a Music Assistant add-on on
+the same Home Assistant. The add-on puts the [web UI](#web-ui) in the sidebar. It lives in
+[`hyperhdr_sync_addon/`](hyperhdr_sync_addon) and builds from the latest code on `main`, so no
+release tag is needed.
+
 ## Standalone bridge
 
 ```sh
 python -m venv .venv
-.venv/Scripts/pip install -r standalone/requirements.txt     # Linux/macOS: .venv/bin/pip
+# Windows; on Linux/macOS use .venv/bin/ instead of .venv/Scripts/
+.venv/Scripts/pip install -r standalone/requirements.txt
 .venv/Scripts/python standalone/hyperhdr_bridge.py --server ws://MUSIC-ASSISTANT-HOST:8927/sendspin
 ```
 
@@ -60,13 +64,17 @@ A player named **HyperHDR LEDs** appears in Music Assistant. Group it with the s
 should follow and play something. The bridge reconnects by itself and keeps the same identity
 (stored in `~/.hyperhdr-sync-bridge`), so the grouping survives restarts.
 
+Keep `aiosendspin` in `standalone/requirements.txt` at the version your Music Assistant server
+uses.
+
 Useful options (`--help` lists all):
 
 | Option | Meaning |
 |---|---|
 | `--demo` | Play a built-in test beat on the LEDs, without Music Assistant |
-| `--effect` | `lumina`, `colora`, `spectrum`, `retro`, `scanner`, `rhythm`, `party`, `vu`, `pulse`, `ripple`, `scroll`, `energy`, `ambient`, `manual` |
-| `--palette` | `album` (cover colours), `custom` (shades of `--color`), `rainbow`, `classic`, `sunset`, `ocean`, `aurora`, `ice`, `fire`, `lava`, `warm`, `forest`, `neon`, `candy`, `pastel` |
+| `--effect` | One of the [effects](#effects), by the name in the table's first column (default `spectrum`) |
+| `--palette` | `album` (cover colours, default), `custom` (shades of `--color`), `mine` (see `--colors`), `milkdrop`, `rainbow`, `classic`, `sunset`, `ocean`, `aurora`, `ice`, `fire`, `lava`, `warm`, `forest`, `neon`, `candy`, `pastel` |
+| `--colors`, `--steps` | The `mine` palette: 2 to 6 `#rrggbb` colours separated by commas; `--steps` shows them as blocks instead of blending them |
 | `--album-mode` | How `album` picks colours from the cover: `vibrant`, `dominant`, `accent`, `natural`, `pastel`, `contrast` |
 | `--color` | Custom colour `#rrggbb` for `manual`, `custom` and the night light (default warm white) |
 | `--night-light` | 0-100: glow in the custom colour while no music plays, instead of handing the LEDs back to HyperHDR |
@@ -75,15 +83,16 @@ Useful options (`--help` lists all):
 | `--response` | `snappy`, `balanced`, `smooth` |
 | `--latency-ms` | Render this far ahead of the music. Raise it if the lights lag |
 | `--hyperhdr-host`, `--udp-port`, `--web-port`, `--token` | Where HyperHDR is (default: this machine) |
-| `--milkdrop-preset`, `--chromium` | The MilkDrop effect's preset (default: picked as Music Assistant picks it) and the Chromium that draws it (see below) |
-| `--ma-token` (or `MA_TOKEN`), `--ma-url`, `--milkdrop-player` | Give Liquid and the MilkDrop presets the real sound wave from Music Assistant's MilkDrop Visualizer plugin (see below) |
-| `--ui-port` | Serve the web UI (live view, previews, Apply) on this port, e.g. `8080`, then open `http://127.0.0.1:8080`. Add `--ui-host 0.0.0.0` to reach it from other machines; it has no login |
+| `--milkdrop-preset`, `--chromium` | The MilkDrop effect's preset (default: picked as Music Assistant picks it) and the Chromium that draws it ([see below](#the-real-milkdrop-presets)) |
+| `--ma-token` (or `MA_TOKEN`), `--ma-url`, `--milkdrop-player` | Give Liquid and MilkDrop the real sound wave ([see below](#the-real-sound-wave-for-milkdrop-and-liquid)) |
+| `--ui-port`, `--ui-host` | Serve the [web UI](#web-ui) |
 
-The Home Assistant add-on has the same web UI in the sidebar, where applied settings are also
-saved in the add-on's configuration.
+### Web UI
 
-`aiosendspin` in `standalone/requirements.txt` should stay at the version your Music Assistant
-server uses.
+Start the bridge with `--ui-port 8080` and open `http://127.0.0.1:8080` for a live view of the
+LEDs, previews of effects and palettes, and an **Apply** button. Add `--ui-host 0.0.0.0` to reach
+it from other machines; it has no login, so only do that on a network you trust. The add-on has
+the same web UI in the Home Assistant sidebar, and saves applied settings in its configuration.
 
 ## Music Assistant plugin
 
@@ -102,7 +111,7 @@ or with the development image, straight from a repository:
 docker run --rm --network host -v ma-dev-data:/data -e PROVIDER_REPO=owner/repository ghcr.io/music-assistant/server:dev
 ```
 
-Add **HyperHDR Sync** under Settings > Plugins, enter HyperHDR's address, then group the new
+Add **HyperHDR Sync** under **Settings > Plugins**, enter HyperHDR's address, then group the new
 **HyperHDR (address)** light player with a speaker. Effect, colours, brightness, sensitivity,
 response and timing are changed in the plugin's settings and apply immediately.
 
@@ -111,34 +120,39 @@ off while Music Assistant starts, and re-reads the layout when music starts.
 
 ## Effects
 
-| Effect | What you see |
-|---|---|
-| Lumina | One calm colour that gets brighter as the music gets louder |
-| Colora | Steady brightness; the colour follows the sound, bass to treble |
-| Retro | Graphic equaliser: eight frequency blocks with peak dots, like an old hi-fi (try the Classic colours) |
-| Scanner | A light sweeping back and forth with a trail; faster when louder, flashing on beats |
-| Rhythm | Colour blocks that swap on every beat |
-| Party | Random colour bursts on beats and sparkles on the treble |
-| Manual | Every LED in the custom colour; does not follow the music |
-| Spectrum | Bass at the bottom of both sides, rising to treble at top-centre |
-| Level meter | One meter climbing both sides with the loudness, with a falling peak |
-| Pulse | Every LED flashes on the beat and goes dark in between |
-| Ripple | Every beat launches a wave from the bottom of both sides up to the top |
-| Scroll | The colour of the current sound flows upwards |
-| Energy | Bass rises from the bottom, treble drops from the top; they meet in between |
-| Ambient | Calm colours turning around the screen; the music sets the speed, not the brightness |
-| Flow | Comets of light circling the screen, faster when louder. Inspired by Paraline |
-| Centre pulse | Every beat sends a pulse from the middle of each edge to the corners. Inspired by Paraline |
-| Fireflies | Small lights drifting around the screen; beats speed them up. Inspired by Paraline |
-| Snowfall | Glowing flakes falling down the sides, more with the treble. Inspired by Paraline |
-| Crystals | Shards that flare with their own frequency and flutter with the treble. Inspired by Paraline |
-| Braids | Two strands of colour winding along the sides, crossing as they move. Inspired by Paraline |
-| Embers | A flickering glow with sparks rising from the bottom on the bass. Inspired by Paraline |
-| Aurora | Slow, folded curtains of colour rising from the bottom. Inspired by Paraline |
-| Horizon | A sun at the top pulsing with the bass, grid lines rushing down the sides. Inspired by Paraline |
-| Side bars | Bars growing from the middle of each side: bass left, treble right. Inspired by Paraline |
-| Liquid | Swirling trails that zoom, twist and fade into themselves. In the style of MilkDrop; draws the real sound wave with the MilkDrop plugin (below) |
-| MilkDrop | The real MilkDrop presets, as in Music Assistant's visualizer, seen by the LEDs like a screen grabber (below) |
+Brightness adapts to each track by itself: every frequency band is scaled against its own recent
+maximum, so quiet and loud recordings both use the full range.
+
+| Name | Effect | What you see |
+|---|---|---|
+| `spectrum` | Spectrum | Bass at the bottom of both sides, rising to treble at top-centre |
+| `vu` | Level meter | One meter climbing both sides with the loudness, with a falling peak |
+| `retro` | Retro | Graphic equaliser: eight frequency blocks with peak dots, like an old hi-fi (try the Classic colours) |
+| `energy` | Energy | Bass rises from the bottom, treble drops from the top; they meet in between |
+| `scroll` | Scroll | The colour of the current sound flows upwards |
+| `lumina` | Lumina | One calm colour that gets brighter as the music gets louder |
+| `colora` | Colora | Steady brightness; the colour follows the sound, bass to treble |
+| `ambient` | Ambient | Calm colours turning around the screen; the music sets the speed, not the brightness |
+| `pulse` | Pulse | Every LED flashes on the beat and goes dark in between |
+| `ripple` | Ripple | Every beat launches a wave from the bottom of both sides up to the top |
+| `rhythm` | Rhythm | Colour blocks that swap on every beat |
+| `party` | Party | Random colour bursts on beats and sparkles on the treble |
+| `scanner` | Scanner | A light sweeping back and forth with a trail; faster when louder, flashing on beats |
+| `flow` | Flow ¹ | Comets of light circling the screen, faster when louder |
+| `centre_pulse` | Centre pulse ¹ | Every beat sends a pulse from the middle of each edge to the corners |
+| `fireflies` | Fireflies ¹ | Small lights drifting around the screen; beats speed them up |
+| `snowfall` | Snowfall ¹ | Glowing flakes falling down the sides, more with the treble |
+| `crystals` | Crystals ¹ | Shards that flare with their own frequency and flutter with the treble |
+| `braids` | Braids ¹ | Two strands of colour winding along the sides, crossing as they move |
+| `embers` | Embers ¹ | A flickering glow with sparks rising from the bottom on the bass |
+| `aurora` | Aurora ¹ | Slow, folded curtains of colour rising from the bottom |
+| `horizon` | Horizon ¹ | A sun at the top pulsing with the bass, grid lines rushing down the sides |
+| `side_bars` | Side bars ¹ | Bars growing from the middle of each side: bass left, treble right |
+| `liquid` | Liquid | Swirling trails that zoom, twist and fade into themselves, in the style of MilkDrop; draws the [real sound wave](#the-real-sound-wave-for-milkdrop-and-liquid) when it has it |
+| `milkdrop` | MilkDrop | The [real MilkDrop presets](#the-real-milkdrop-presets), as in Music Assistant's visualizer, seen by the LEDs like a screen grabber |
+| `manual` | Manual | Every LED in the custom colour; does not follow the music |
+
+¹ Inspired by [Paraline](#credits).
 
 ### The real MilkDrop presets
 
@@ -157,16 +171,18 @@ Assistant uses:
   your visualizer settings in Music Assistant: random, random from your starred favourites,
   or a fixed preset, and with beat switch on, a new preset on a downbeat once the set time has
   passed (2.7 s blends, like Music Assistant). It reads them from your Music Assistant user
-  with the token below; without one it uses Music Assistant's defaults (a random preset,
-  picked when the music starts). You can also pick a preset for the LEDs only.
+  with the [token](#the-real-sound-wave-for-milkdrop-and-liquid); without one it uses Music
+  Assistant's defaults (a random preset, picked when the music starts). You can also pick a
+  preset for the LEDs only.
 - **Coloured the same way**: **Colours > MilkDrop** tints the picture with the cover's colour,
   as Music Assistant's visualizer does (a colour blend with the track palette's `on_light`,
   which Sendspin also sends; untinted when the cover has none). **Album cover**, a
   **Palette** or **Your colour** tint it with those colours instead.
-- With another effect, **Colours > MilkDrop** gives it the colours round the edges of the live
-  MilkDrop picture, so they change with it.
-- With the Music Assistant token below, the presets dance to the real sound wave; without it,
-  to a wave made from the spectrum Sendspin sends.
+- **Danced the same way**: with the Music Assistant token, the presets follow the real sound
+  wave; without it, a wave made from the spectrum Sendspin sends.
+
+With any other effect, **Colours > MilkDrop** gives it the colours round the edges of the live
+MilkDrop picture, so they change with it.
 
 The add-on includes Chromium and Butterchurn. For the standalone bridge, install Chromium
 (or give `--chromium`) and run `python standalone/fetch_butterchurn.py` once: it downloads the
@@ -190,9 +206,6 @@ The bridge looks for Music Assistant on port 8095 of the Sendspin address's host
 `--milkdrop-player` (`milkdrop_player`) to a player id to pick one. Without a token Liquid uses
 a ring shaped by the spectrum. The plugin is marked experimental in Music Assistant, so a
 Music Assistant update may change it.
-
-Brightness adapts to each track by itself: every frequency band is scaled against its own recent
-maximum, so quiet and loud recordings both use the full range.
 
 ## Limits
 
@@ -220,7 +233,11 @@ HyperHDR client and run anywhere.
 | `hyperhdr_sync/hyperhdr.py` | Reads the LED layout, sends UDP frames |
 | `hyperhdr_sync/bridge.py`, `provider.py`, `setup_flow.py`, `settings.py` | The Music Assistant plugin |
 | `standalone/hyperhdr_bridge.py` | The standalone bridge |
+| `standalone/web_ui.py`, `web_ui.html` | The web UI |
+| `standalone/milkdrop*.py`, `milkdrop_page.html`, `fetch_butterchurn.py` | The MilkDrop effect and sound wave, and the Butterchurn download |
 | `hyperhdr_sync_addon/`, `repository.yaml` | The Home Assistant add-on, which runs the standalone bridge |
+| `scripts/run.sh` | Starts a development Music Assistant server with the plugin |
+| `tests/` | The tests, with a fake HyperHDR in `fake_hyperhdr.py` |
 
 ## Credits
 
@@ -238,7 +255,7 @@ presets are used.
 The MilkDrop effect runs [Butterchurn](https://github.com/jberg/butterchurn) by Jordan Berg
 and the presets of [butterchurn-presets](https://www.npmjs.com/package/butterchurn-presets)
 (both MIT), made by many MilkDrop preset authors. They are downloaded when the add-on is built,
-not kept in this repository.
+or by `fetch_butterchurn.py` for the standalone bridge, and are not kept in this repository.
 
 The web UI's **Credits** link lists everyone this project builds on.
 
