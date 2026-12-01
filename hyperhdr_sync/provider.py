@@ -187,9 +187,15 @@ class HyperHdrProvider(PluginProvider):
                 translation_key="cannot_connect",
                 translation_owner=f"provider.{self.domain}",
             ) from err
-        sendspin_provider = cast("SendspinProvider", self.mass.get_provider("sendspin"))
-        bridge = HyperHdrBridge(self, sendspin_provider, sender, layout, get_settings(self.config))
-        bridge.start()
+        try:
+            sendspin_provider = cast("SendspinProvider", self.mass.get_provider("sendspin"))
+            bridge = HyperHdrBridge(
+                self, sendspin_provider, sender, layout, get_settings(self.config)
+            )
+            bridge.start()
+        except BaseException:
+            sender.close()
+            raise
         self._bridge = bridge
 
     async def unload(self, is_removed: bool = False) -> None:  # noqa: FBT001, FBT002

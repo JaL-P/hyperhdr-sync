@@ -10,7 +10,7 @@ group with the speaker the lights should follow.
     python standalone/hyperhdr_bridge.py --server ws://MUSIC-ASSISTANT-HOST:8927/sendspin
 
 Run with --demo to drive the LEDs with a built-in test beat, without Music Assistant.
-Needs Python 3.12+ and the packages in standalone/requirements.txt.
+Needs Python 3.14+ and the packages in standalone/requirements.txt.
 """
 
 from __future__ import annotations
@@ -408,11 +408,23 @@ def load_or_create_identity(key_file: Path) -> Identity:
         return Identity.from_private_bytes(key_file.read_bytes())
     except FileNotFoundError:
         pass
+    except ValueError as err:
+        # A key cut short (killed mid-write, full disk) must not block every later start.
+        LOGGER.warning("Replacing the unreadable identity key %s: %s", key_file, err)
     identity = Identity.generate()
+    # Write a temporary file and move it into place, so the key file is never half-written.
     # O_EXCL: refuse to reuse a file that appeared meanwhile, which may have other permissions.
-    fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(identity.private_bytes)
+    tmp_file = key_file.with_name(f"{key_file.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(identity.private_bytes)
+            handle.flush()
+            os.fsync(handle.fileno())
+        tmp_file.replace(key_file)
+    except BaseException:
+        tmp_file.unlink(missing_ok=True)
+        raise
     return identity
 
 

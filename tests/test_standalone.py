@@ -19,6 +19,18 @@ sys.modules["hyperhdr_bridge"] = bridge
 _SPEC.loader.exec_module(bridge)
 
 
+def test_identity_is_kept_and_a_damaged_key_replaced(tmp_path: Path) -> None:
+    """The identity survives restarts; a key cut short is replaced instead of blocking startup."""
+    key_file = tmp_path / "identity.key"
+    first = bridge.load_or_create_identity(key_file)
+    assert bridge.load_or_create_identity(key_file).peer_id == first.peer_id
+    key_file.write_bytes(b"cut short")
+    replaced = bridge.load_or_create_identity(key_file)
+    assert len(key_file.read_bytes()) == 32
+    assert bridge.load_or_create_identity(key_file).peer_id == replaced.peer_id
+    assert [path.name for path in tmp_path.iterdir()] == ["identity.key"]
+
+
 async def test_stopping_blacks_out_the_leds(tmp_path: Path) -> None:
     """Cancelling the bridge (Ctrl+C or SIGTERM) leaves the LEDs with three black frames."""
     fake = FakeHyperHdr()

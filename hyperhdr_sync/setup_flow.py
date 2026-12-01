@@ -85,7 +85,7 @@ async def run_setup(session: SetupSession) -> None:
         except HyperHdrError:
             errors = {"base": "cannot_connect"}
             continue
-        except ValueError:
+        except KeyError, TypeError, ValueError:
             errors = {"base": "no_leds"}
             continue
         if layout.count > MAX_LEDS:

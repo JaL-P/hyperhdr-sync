@@ -208,7 +208,7 @@ class HyperHdrBridge(SendspinLightBridge):
         """Send one frame; an unreachable HyperHDR must never stop the render loop."""
         try:
             self._sender.send(rgb)
-        except OSError as err:
+        except (OSError, ValueError) as err:
             self.logger.debug("Could not send to HyperHDR: %s", err)
 
     def _album_colors(self) -> list[tuple[int, int, int]]:

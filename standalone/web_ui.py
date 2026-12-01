@@ -238,7 +238,7 @@ def parse_settings(data: Any) -> UiSettings:
         steps = bool(data.get("steps", False))
         my_palettes = _parse_my_palettes(data.get("my_palettes", []))
         milkdrop_preset = str(data.get("milkdrop_preset") or "").strip()
-    except (KeyError, TypeError) as err:
+    except (KeyError, TypeError, OverflowError) as err:
         raise ValueError(f"missing or invalid setting: {err}") from err
     if len(milkdrop_preset) > MAX_PRESET_NAME:
         raise ValueError(f"the MilkDrop preset name is longer than {MAX_PRESET_NAME} characters")
@@ -507,45 +507,49 @@ class WebUi:
             await asyncio.sleep(period)
             now = time.perf_counter()
             dt, last = now - last, now
-            idle = self._idle()
-            idle.set_album_colors(self._bridge.engine.album_colors)
-            idle.set_milkdrop_tint(self._bridge.engine.milkdrop_tint)
-            if self._preview_mode == "idle":
-                # Without a night light the LEDs go back to HyperHDR: shown as dark.
-                preview_rgb = (
-                    idle.render_night_light(dt, self._preview_night_light)
-                    if self._preview_night_light > 0.0
-                    else idle.render_black()
-                )
-            elif self._bridge.streaming:
-                # Rendered by the bridge in the same step as the frame on the LEDs.
-                preview_rgb = self._bridge.last_preview_rgb
-            else:
-                loudness, spectrum, beat = self._demo(now - start)
-                idle.feed(
-                    loudness=loudness,
-                    spectrum=spectrum,
-                    onset=200 if beat != last_beat else None,
-                )
-                last_beat = beat
-                await self._bridge.render_milkdrop(idle, PREVIEW)
-                preview_rgb = idle.render(dt)
-            # Read both at once, so the two pictures show the same moment.
-            frame = self._bridge.last_rgb + preview_rgb
-            current = {"type": "status", **self._status()}
-            current["palettes"] = self._palettes()
-            current["album_modes"] = self._album_modes()
-            if current != status:
-                told.clear()
-                status = current
-            for ws in list(self._clients):
-                with contextlib.suppress(ConnectionResetError, RuntimeError):
-                    # Every page hears the status once, also one that opened later.
-                    if ws not in told:
-                        await ws.send_json(current)
-                        told.add(ws)
-                    await ws.send_bytes(frame)
-            told &= self._clients
+            try:
+                idle = self._idle()
+                idle.set_album_colors(self._bridge.engine.album_colors)
+                idle.set_milkdrop_tint(self._bridge.engine.milkdrop_tint)
+                if self._preview_mode == "idle":
+                    # Without a night light the LEDs go back to HyperHDR: shown as dark.
+                    preview_rgb = (
+                        idle.render_night_light(dt, self._preview_night_light)
+                        if self._preview_night_light > 0.0
+                        else idle.render_black()
+                    )
+                elif self._bridge.streaming:
+                    # Rendered by the bridge in the same step as the frame on the LEDs.
+                    preview_rgb = self._bridge.last_preview_rgb
+                else:
+                    loudness, spectrum, beat = self._demo(now - start)
+                    idle.feed(
+                        loudness=loudness,
+                        spectrum=spectrum,
+                        onset=200 if beat != last_beat else None,
+                    )
+                    last_beat = beat
+                    await self._bridge.render_milkdrop(idle, PREVIEW)
+                    preview_rgb = idle.render(dt)
+                # Read both at once, so the two pictures show the same moment.
+                frame = self._bridge.last_rgb + preview_rgb
+                current = {"type": "status", **self._status()}
+                current["palettes"] = self._palettes()
+                current["album_modes"] = self._album_modes()
+                if current != status:
+                    told.clear()
+                    status = current
+                for ws in list(self._clients):
+                    with contextlib.suppress(ConnectionResetError, RuntimeError):
+                        # Every page hears the status once, also one that opened later.
+                        if ws not in told:
+                            await ws.send_json(current)
+                            told.add(ws)
+                        await ws.send_bytes(frame)
+                told &= self._clients
+            except Exception:
+                # One failed pass must not end the preview while pages stay open.
+                LOGGER.exception("Web UI preview frame failed")
 
     # --------------------------------------------------------------- helpers
 

@@ -15,7 +15,7 @@ It comes in three forms that share the same rendering code:
 | | Home Assistant add-on | Standalone bridge | Music Assistant plugin |
 |---|---|---|---|
 | Where it runs | Next to the Music Assistant add-on | Any machine, e.g. the PC running HyperHDR | Inside Music Assistant |
-| Needs | Home Assistant OS or Supervised | Python 3.12+ | A Music Assistant version with community providers |
+| Needs | Home Assistant OS or Supervised | Python 3.14+ | A Music Assistant version with community providers |
 | Shows up in Music Assistant as | A visualizer player | A visualizer player | A light player |
 | Settings | The add-on's Configuration tab | Command line | Music Assistant's settings pages, changeable while playing |
 
